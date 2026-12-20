@@ -1,0 +1,369 @@
+name: Bootstrap Blox Fruits Mod & Build JAR
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_generated_files:
+        description: "Commit toàn bộ file mod vừa sinh lên nhánh hiện tại"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  bootstrap_and_build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Setup Gradle Wrapper
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Gradle & NeoForge 1.21.1 project files
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          def write(path, content):
+              p = Path(path)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.lstrip("\n"), encoding="utf-8")
+
+          write("settings.gradle", """
+          rootProject.name = 'bloxfruits-mod'
+          """)
+
+          write("gradle.properties", """
+          org.gradle.jvmargs=-Xmx4G
+          """)
+
+          write("build.gradle", """
+          plugins {
+              id 'java-library'
+              id 'net.neoforged.moddev' version '2.0.71-beta'
+          }
+
+          base {
+              archivesName = 'bloxfruits'
+              group = 'com.example.bloxfruits'
+              version = '0.1.0'
+          }
+
+          java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+          neoForge {
+              version = '21.1.90'
+              runs {
+                  client { client() }
+                  server { server() }
+              }
+              mods {
+                  bloxfruits {
+                      sourceSet(sourceSets.main)
+                  }
+              }
+          }
+          """)
+
+          write(".gitignore", """
+          .gradle/
+          build/
+          out/
+          !gradle/wrapper/gradle-wrapper.jar
+          """)
+
+          write("src/main/resources/META-INF/neoforge.mods.toml", """
+          modLoader="javafml"
+          loaderVersion="[4,)"
+          license="MIT"
+
+          [[mods]]
+          modId="bloxfruits"
+          version="0.1.0"
+          displayName="Blox Fruits"
+          description="Auto-generated NeoForge 1.21.1 Blox Fruits starter mod."
+          """)
+
+          write("src/main/resources/assets/bloxfruits/lang/en_us.json", """
+          {
+            "item.bloxfruits.flame_fruit": "Flame Fruit",
+            "item.bloxfruits.light_fruit": "Light Fruit",
+            "block.bloxfruits.starter_island_totem": "Starter Island Totem",
+            "item.bloxfruits.bandit_spawn_egg": "Bandit Spawn Egg",
+            "entity.bloxfruits.bandit": "Bandit",
+            "itemGroup.bloxfruits.main": "Blox Fruits"
+          }
+          """)
+
+          write("src/main/resources/assets/bloxfruits/models/item/flame_fruit.json", """
+          {
+            "parent": "minecraft:item/generated",
+            "textures": {
+              "layer0": "bloxfruits:item/flame_fruit"
+            }
+          }
+          """)
+
+          write("src/main/resources/assets/bloxfruits/models/item/light_fruit.json", """
+          {
+            "parent": "minecraft:item/generated",
+            "textures": {
+              "layer0": "bloxfruits:item/light_fruit"
+            }
+          }
+          """)
+
+          write("src/main/resources/assets/bloxfruits/models/block/starter_island_totem.json", """
+          {
+            "parent": "minecraft:block/block",
+            "textures": {
+              "stone": "minecraft:block/mossy_cobblestone",
+              "roof": "minecraft:block/terracotta",
+              "particle": "minecraft:block/mossy_cobblestone"
+            },
+            "elements": [
+              {
+                "from": [2, 0, 2],
+                "to": [14, 10, 14],
+                "faces": {
+                  "north": { "uv": [0, 0, 12, 10], "texture": "#stone" },
+                  "south": { "uv": [0, 0, 12, 10], "texture": "#stone" },
+                  "east": { "uv": [0, 0, 12, 10], "texture": "#stone" },
+                  "west": { "uv": [0, 0, 12, 10], "texture": "#stone" },
+                  "up": { "uv": [0, 0, 12, 12], "texture": "#stone" },
+                  "down": { "uv": [0, 0, 12, 12], "texture": "#stone" }
+                }
+              },
+              {
+                "from": [0, 10, 0],
+                "to": [16, 16, 16],
+                "faces": {
+                  "north": { "uv": [0, 0, 16, 6], "texture": "#roof" },
+                  "south": { "uv": [0, 0, 16, 6], "texture": "#roof" },
+                  "east": { "uv": [0, 0, 16, 6], "texture": "#roof" },
+                  "west": { "uv": [0, 0, 16, 6], "texture": "#roof" },
+                  "up": { "uv": [0, 0, 16, 16], "texture": "#roof" },
+                  "down": { "uv": [0, 0, 16, 16], "texture": "#roof" }
+                }
+              }
+            ]
+          }
+          """)
+
+          write("src/main/resources/assets/bloxfruits/models/item/starter_island_totem.json", """
+          {
+            "parent": "bloxfruits:block/starter_island_totem"
+          }
+          """)
+
+          write("src/main/resources/assets/bloxfruits/blockstates/starter_island_totem.json", """
+          {
+            "variants": {
+              "": { "model": "bloxfruits:block/starter_island_totem" }
+            }
+          }
+          """)
+
+          write("src/main/java/com/example/bloxfruits/BloxFruitsMod.java", """
+          package com.example.bloxfruits;
+
+          import com.example.bloxfruits.entity.BanditEntity;
+          import com.example.bloxfruits.registry.ModCreativeTabs;
+          import com.example.bloxfruits.registry.ModEntities;
+          import com.example.bloxfruits.registry.ModItems;
+          import net.neoforged.bus.api.IEventBus;
+          import net.neoforged.fml.common.Mod;
+          import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+
+          @Mod(BloxFruitsMod.MOD_ID)
+          public class BloxFruitsMod {
+              public static final String MOD_ID = "bloxfruits";
+
+              public BloxFruitsMod(IEventBus modBus) {
+                  ModItems.ITEMS.register(modBus);
+                  ModCreativeTabs.CREATIVE_TABS.register(modBus);
+                  ModEntities.ENTITIES.register(modBus);
+                  modBus.addListener(this::registerAttributes);
+              }
+
+              private void registerAttributes(EntityAttributeCreationEvent event) {
+                  event.put(ModEntities.BANDIT.get(), BanditEntity.createAttributes().build());
+              }
+          }
+          """)
+
+          write("src/main/java/com/example/bloxfruits/registry/ModItems.java", """
+          package com.example.bloxfruits.registry;
+
+          import com.example.bloxfruits.BloxFruitsMod;
+          import net.minecraft.world.item.BlockItem;
+          import net.minecraft.world.item.Item;
+          import net.neoforged.neoforge.common.DeferredSpawnEggItem;
+          import net.neoforged.neoforge.registries.DeferredBlock;
+          import net.neoforged.neoforge.registries.DeferredItem;
+          import net.neoforged.neoforge.registries.DeferredRegister;
+
+          public class ModItems {
+              public static final DeferredRegister.Items ITEMS =
+                      DeferredRegister.createItems(BloxFruitsMod.MOD_ID);
+              public static final DeferredRegister.Blocks BLOCKS =
+                      DeferredRegister.createBlocks(BloxFruitsMod.MOD_ID);
+
+              public static final DeferredBlock<net.minecraft.world.level.block.Block> STARTER_ISLAND_TOTEM =
+                      BLOCKS.registerSimpleBlock("starter_island_totem");
+
+              public static final DeferredItem<BlockItem> STARTER_ISLAND_TOTEM_ITEM =
+                      ITEMS.registerSimpleBlockItem("starter_island_totem", STARTER_ISLAND_TOTEM);
+
+              public static final DeferredItem<Item> FLAME_FRUIT =
+                      ITEMS.registerSimpleItem("flame_fruit", new Item.Properties().stacksTo(1));
+
+              public static final DeferredItem<Item> LIGHT_FRUIT =
+                      ITEMS.registerSimpleItem("light_fruit", new Item.Properties().stacksTo(1));
+
+              public static final DeferredItem<DeferredSpawnEggItem> BANDIT_SPAWN_EGG =
+                      ITEMS.register("bandit_spawn_egg", () ->
+                              new DeferredSpawnEggItem(ModEntities.BANDIT, 0x2B2D42, 0xD90429, new Item.Properties()));
+          }
+          """)
+
+          write("src/main/java/com/example/bloxfruits/registry/ModCreativeTabs.java", """
+          package com.example.bloxfruits.registry;
+
+          import com.example.bloxfruits.BloxFruitsMod;
+          import java.util.function.Supplier;
+          import net.minecraft.core.registries.Registries;
+          import net.minecraft.network.chat.Component;
+          import net.minecraft.world.item.CreativeModeTab;
+          import net.minecraft.world.item.ItemStack;
+          import net.neoforged.neoforge.registries.DeferredRegister;
+
+          public class ModCreativeTabs {
+              public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
+                      DeferredRegister.create(Registries.CREATIVE_MODE_TAB, BloxFruitsMod.MOD_ID);
+
+              public static final Supplier<CreativeModeTab> BLOX_FRUITS_TAB =
+                      CREATIVE_TABS.register("blox_fruits", () -> CreativeModeTab.builder()
+                              .title(Component.translatable("itemGroup.bloxfruits.main"))
+                              .icon(() -> new ItemStack(ModItems.FLAME_FRUIT.get()))
+                              .displayItems((parameters, output) -> {
+                                  output.accept(ModItems.FLAME_FRUIT.get());
+                                  output.accept(ModItems.LIGHT_FRUIT.get());
+                                  output.accept(ModItems.STARTER_ISLAND_TOTEM_ITEM.get());
+                                  output.accept(ModItems.BANDIT_SPAWN_EGG.get());
+                              })
+                              .build());
+          }
+          """)
+
+          write("src/main/java/com/example/bloxfruits/registry/ModEntities.java", """
+          package com.example.bloxfruits.registry;
+
+          import com.example.bloxfruits.BloxFruitsMod;
+          import com.example.bloxfruits.entity.BanditEntity;
+          import java.util.function.Supplier;
+          import net.minecraft.core.registries.Registries;
+          import net.minecraft.world.entity.EntityType;
+          import net.minecraft.world.entity.MobCategory;
+          import net.neoforged.neoforge.registries.DeferredRegister;
+
+          public class ModEntities {
+              public static final DeferredRegister<EntityType<?>> ENTITIES =
+                      DeferredRegister.create(Registries.ENTITY_TYPE, BloxFruitsMod.MOD_ID);
+
+              public static final Supplier<EntityType<BanditEntity>> BANDIT =
+                      ENTITIES.register("bandit", () -> EntityType.Builder.of(BanditEntity::new, MobCategory.MONSTER)
+                              .sized(0.6f, 1.95f)
+                              .build("bandit"));
+          }
+          """)
+
+          write("src/main/java/com/example/bloxfruits/entity/BanditEntity.java", """
+          package com.example.bloxfruits.entity;
+
+          import net.minecraft.world.entity.EntityType;
+          import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+          import net.minecraft.world.entity.ai.attributes.Attributes;
+          import net.minecraft.world.entity.ai.goal.FloatGoal;
+          import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+          import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+          import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+          import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+          import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+          import net.minecraft.world.entity.monster.Monster;
+          import net.minecraft.world.entity.player.Player;
+          import net.minecraft.world.level.Level;
+
+          public class BanditEntity extends Monster {
+              public BanditEntity(EntityType<? extends Monster> type, Level level) {
+                  super(type, level);
+              }
+
+              public static AttributeSupplier.Builder createAttributes() {
+                  return Monster.createMonsterAttributes()
+                          .add(Attributes.MAX_HEALTH, 32.0)
+                          .add(Attributes.MOVEMENT_SPEED, 0.28)
+                          .add(Attributes.ATTACK_DAMAGE, 5.0)
+                          .add(Attributes.FOLLOW_RANGE, 24.0);
+              }
+
+              @Override
+              protected void registerGoals() {
+                  this.goalSelector.addGoal(0, new FloatGoal(this));
+                  this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15, false));
+                  this.goalSelector.addGoal(7, new RandomStrollGoal(this, 0.85));
+                  this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0f));
+                  this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+                  this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+              }
+          }
+          """)
+          PY
+
+      - name: Register BLOCKS DeferredRegister in BloxFruitsMod
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/main/java/com/example/bloxfruits/BloxFruitsMod.java")
+          src = p.read_text(encoding="utf-8")
+          if "ModItems.BLOCKS.register(modBus);" not in src:
+              src = src.replace("ModItems.ITEMS.register(modBus);", "ModItems.BLOCKS.register(modBus);\n        ModItems.ITEMS.register(modBus);")
+              p.write_text(src, encoding="utf-8")
+          PY
+
+      - name: Generate Gradle Wrapper if missing
+        run: |
+          if [ ! -f ./gradlew ]; then
+            gradle wrapper --gradle-version 8.10.2 --distribution-type bin
+          fi
+          chmod +x ./gradlew
+
+      - name: Build NeoForge 1.21.1 mod JAR
+        run: ./gradlew clean build --no-daemon
+
+      - name: Commit generated project files
+        if: ${{ inputs.commit_generated_files }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: bootstrap NeoForge 1.21.1 Blox Fruits mod"
+            git push
+          fi
+
+      - name: Upload built JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloxfruits-neoforge-1.21.1-jar
+          path: build/libs/*-0.1.0.jar
+          if-no-files-found: error
