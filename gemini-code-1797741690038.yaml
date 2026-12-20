@@ -19,14 +19,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
-
-      - name: Setup Gradle Wrapper
-        uses: gradle/actions/setup-gradle@v4
 
       - name: Generate Gradle & NeoForge 1.21.1 project files
         run: |
@@ -189,6 +185,7 @@ jobs:
               public static final String MOD_ID = "bloxfruits";
 
               public BloxFruitsMod(IEventBus modBus) {
+                  ModItems.BLOCKS.register(modBus);
                   ModItems.ITEMS.register(modBus);
                   ModCreativeTabs.CREATIVE_TABS.register(modBus);
                   ModEntities.ENTITIES.register(modBus);
@@ -329,16 +326,11 @@ jobs:
           """)
           PY
 
-      - name: Register BLOCKS DeferredRegister in BloxFruitsMod
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("src/main/java/com/example/bloxfruits/BloxFruitsMod.java")
-          src = p.read_text(encoding="utf-8")
-          if "ModItems.BLOCKS.register(modBus);" not in src:
-              src = src.replace("ModItems.ITEMS.register(modBus);", "ModItems.BLOCKS.register(modBus);\n        ModItems.ITEMS.register(modBus);")
-              p.write_text(src, encoding="utf-8")
-          PY
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+          cache-read-only: false
 
       - name: Generate Gradle Wrapper if missing
         run: |
